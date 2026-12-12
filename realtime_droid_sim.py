@@ -46,7 +46,8 @@ DOMAIN = "droid_lerobot"
 VIEW_POINT = "concat_view"
 ACTION_DIM_RAW = 8
 
-HOME_JOINTS = np.array([0.0, -0.5, 0.0, -2.2, 0.0, 1.8, 0.0])  # Franka-ish home, all in range
+# Home pose from IK: hand at (0.32, 0.26, 0.86) above the table, fingers pointing down
+HOME_JOINTS = np.array([0.3607, 0.1542, 0.3882, -0.6018, 0.0466, 0.6945, -0.4])
 FINGER_RANGE = 0.04  # panda finger slide range [0, 0.04]
 
 
@@ -72,6 +73,10 @@ def load_scene():
     spec = mujoco.MjSpec.from_file(SCENE)
     hand = spec.body("hand")
     hand.add_camera(name="wrist_cam", pos=[0, 0, 0.06], euler=[np.pi, 0, 0], fovy=65)
+    # Enlarge the offscreen framebuffer (panda.xml fixes it at 640x480) so the
+    # wrist camera can render at the server-exact 540x640.
+    spec.visual.global_.offheight = 810
+    spec.visual.global_.offwidth = 640
     model = spec.compile()
     data = mujoco.MjData(model)
     cam_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_CAMERA, "wrist_cam")
@@ -91,7 +96,11 @@ def reset(model, data, mujoco):
 
 
 def observe(renderers, cam_ids, data):
-    """Render the three cameras and compose the official concat view (540x640)."""
+    """Render the three cameras and compose the official concat view (540x640).
+
+    Server-exact geometry: wrist 540x640 on top, two 270x320 third-person views
+    side by side below -> (810, 640) -> resized to (540, 640).
+    """
     from PIL import Image
 
     r_w, r_l, r_r = renderers
@@ -100,7 +109,7 @@ def observe(renderers, cam_ids, data):
         r.update_scene(data, camera=cid)
         frames.append(r.render())
     wrist, left, right = frames
-    composed = np.concatenate([wrist, np.concatenate([left, right], axis=1)], axis=0)  # (720, 640, 3)
+    composed = np.concatenate([wrist, np.concatenate([left, right], axis=1)], axis=0)  # (810, 640, 3)
     view = np.asarray(Image.fromarray(composed).resize((640, 540), Image.BILINEAR))
     return view
 
@@ -195,9 +204,9 @@ def main():
 
     reset(model, data, mujoco)
     renderers = (
-        mujoco.Renderer(model, height=480, width=640),
-        mujoco.Renderer(model, height=240, width=320),
-        mujoco.Renderer(model, height=240, width=320),
+        mujoco.Renderer(model, height=540, width=640),
+        mujoco.Renderer(model, height=270, width=320),
+        mujoco.Renderer(model, height=270, width=320),
     )
     live = LiveView(enabled=not args.no_render)
 
@@ -252,7 +261,14 @@ def main():
         print(
             f"[chunk {chunk_idx + 1}/{args.max_chunks}] query {query_s:.1f}s | state row err {state_err:.1e} | "
             f"joint move {np.abs(joint_targets[0] - data.qpos[:7]).max():.3f} rad | "
+            f"chunk joint span {np.abs(joint_targets - joint_targets[0]).max():.3f} rad | "
             f"gripper close {gripper_close.min():.2f}-{gripper_close.max():.2f}"
+        )
+        hand_id = mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_BODY, "hand")
+        banana_pos_now = data.qpos[banana_qpos_adr : banana_qpos_adr + 3]
+        print(
+            f"    hand {np.round(data.xpos[hand_id], 3)} -> target end {np.round(joint_targets[-1], 3)} | "
+            f"hand-banana dist {np.linalg.norm(data.xpos[hand_id] - banana_pos_now):.3f} m"
         )
 
         # 4. Execute the chunk open-loop at the control rate
