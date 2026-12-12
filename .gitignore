@@ -1,0 +1,5 @@
+Cosmos3-Edge-Policy-DROID/
+__pycache__/
+*.lock
+action_chunk.npy
+*.mp4

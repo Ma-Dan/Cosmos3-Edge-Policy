@@ -1,0 +1,42 @@
+# requirements-mac.txt
+#
+# Apple Silicon (MPS) environment for Cosmos3-Edge-Policy-DROID inference
+# via the diffusers Cosmos3OmniPipeline — no cosmos-framework / CUDA stack.
+#
+# Usage (conda; python 3.12 — diffusers 0.43 requires >=3.11):
+#   conda create -n cosmos3 python=3.12 -y
+#   conda activate cosmos3
+#   pip install -r requirements-mac.txt
+#
+# Notes:
+# * torch comes from PyPI (macOS arm64 wheel, MPS backend included).
+#   NOT the nvidia-cosmos cu128/cu130 indexes.
+# * diffusers >= 0.43.0 is the first stable release shipping
+#   Cosmos3OmniPipeline / Cosmos3OmniTransformer (model card was authored
+#   against 0.40.0.dev0; 0.43 adds the modular pipeline too).
+# * transformers >= 5.24 provides the Cosmos3 Edge processor / vision encoder.
+# * CUDA-only packages intentionally absent: flash-attn, transformer-engine,
+#   triton, xformers, nvidia-*. The pipeline runs attention through the
+#   standard torch backends, which have MPS support.
+# * The diffusers docs list device_map="mps" as a supported option for
+#   Cosmos3OmniPipeline.
+
+# ---- torch stack (PyPI macOS arm64, MPS-enabled) ----
+torch==2.7.0
+torchvision==0.22.0
+
+# ---- diffusers pipeline stack ----
+diffusers>=0.43.0
+transformers>=5.24.1
+accelerate>=1.0.0
+safetensors>=0.6.0
+huggingface-hub[cli]>=0.36.0
+
+# ---- data / io ----
+numpy>=2.0.0
+pillow>=11.0.0
+einops>=0.8.0
+imageio>=2.37.0
+av>=14.0.0
+requests>=2.32.0
+tqdm>=4.66.0
