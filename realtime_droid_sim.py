@@ -35,7 +35,11 @@ from state_conditioned_policy import patch_pipeline_for_state, resolve_device
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODEL_DIR = os.path.join(HERE, "Cosmos3-Edge-Policy-DROID")
-SCENE = "/Users/dan/robot/mujoco_menagerie/franka_emika_panda/droid_scene.xml"
+# Vendored Franka scene (self-contained); falls back to a local mujoco_menagerie
+# checkout if the vendored copy is removed.
+SCENE = os.path.join(HERE, "third_party", "franka_emika_panda", "droid_scene.xml")
+if not os.path.isfile(SCENE):
+    SCENE = "/Users/dan/robot/mujoco_menagerie/franka_emika_panda/droid_scene.xml"
 
 # Released-policy constants
 CHUNK_SIZE = 32

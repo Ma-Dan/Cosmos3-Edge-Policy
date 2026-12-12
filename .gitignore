@@ -5,3 +5,4 @@ action_chunk.npy
 *.mp4
 action_chunk_state_conditioned.npy
 rollouts/
+obs_view.png

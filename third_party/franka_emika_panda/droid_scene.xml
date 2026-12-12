@@ -1,0 +1,54 @@
+<mujoco model="DROID banana-in-bowl demo scene (Mac Cosmos3-Edge-Policy)">
+  <!-- Placed inside franka_emika_panda/ so the included panda.xml mesh paths resolve. -->
+  <include file="panda.xml"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="120" elevation="-20"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.3 0.5 0.7" rgb2="0 0 0" width="512" height="3072"/>
+    <texture type="2d" name="groundplane" builtin="checker" mark="edge" rgb1="0.2 0.3 0.4" rgb2="0.1 0.2 0.3"
+      markrgb="0.8 0.8 0.8" width="300" height="300"/>
+    <material name="groundplane" texture="groundplane" texuniform="true" texrepeat="5 5" reflectance="0.2"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 0 1.5" dir="0 0 -1" directional="true"/>
+    <light pos="0.2 0.55 1.3" dir="0 0 -1" directional="true"/>
+    <geom name="floor" size="0 0 0.05" type="plane" material="groundplane"/>
+
+    <!-- Table in front of the robot; top surface at z=0.74 -->
+    <body name="table" pos="0 0.55 0">
+      <geom name="table_top" type="box" pos="0 0 0.735" size="0.4 0.4 0.005" rgba="0.55 0.4 0.25 1"
+        friction="1.0 0.005 0.0001"/>
+      <geom name="table_leg_a" type="box" pos="0.36 0.36 0.368" size="0.03 0.03 0.368" rgba="0.45 0.33 0.22 1"/>
+      <geom name="table_leg_b" type="box" pos="-0.36 0.36 0.368" size="0.03 0.03 0.368" rgba="0.45 0.33 0.22 1"/>
+      <geom name="table_leg_c" type="box" pos="0.36 -0.36 0.368" size="0.03 0.03 0.368" rgba="0.45 0.33 0.22 1"/>
+      <geom name="table_leg_d" type="box" pos="-0.36 -0.36 0.368" size="0.03 0.03 0.368" rgba="0.45 0.33 0.22 1"/>
+    </body>
+
+    <!-- Red bowl (target zone) -->
+    <body name="bowl" pos="0 0.72 0.74">
+      <geom name="bowl_base" type="cylinder" pos="0 0 0.01" size="0.085 0.01" rgba="0.75 0.12 0.12 1"
+        friction="0.8 0.005 0.0001"/>
+      <geom name="bowl_wall" type="cylinder" pos="0 0 0.025" size="0.085 0.015" rgba="0.75 0.12 0.12 0.25"/>
+    </body>
+
+    <!-- Yellow banana-like object (pickable) -->
+    <body name="banana" pos="0 0.42 0.762">
+      <freejoint name="banana_joint"/>
+      <geom name="banana_geom" type="ellipsoid" size="0.07 0.028 0.02" rgba="0.95 0.8 0.1 1" mass="0.08"
+        friction="1.6 0.005 0.0001" solimp="0.9 0.95 0.001" solref="0.004 1"/>
+    </body>
+
+    <!-- Wrist camera is injected programmatically (MjSpec) as a child of the
+         hand body for rigid attachment; see realtime_droid_sim.py. -->
+
+    <!-- Two third-person cameras from opposite sides (concat-view layout) -->
+    <camera name="ext_left" mode="targetbody" target="table" pos="1.05 -0.35 1.35" fovy="50"/>
+    <camera name="ext_right" mode="targetbody" target="table" pos="-0.75 1.35 1.4" fovy="50"/>
+  </worldbody>
+</mujoco>
