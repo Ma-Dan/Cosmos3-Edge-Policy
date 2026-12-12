@@ -45,7 +45,24 @@ hf download nvidia/Cosmos3-Edge-Policy-DROID \
 
 1. `quickstart_mac.py` — 离线单步冒烟(已完成,见下)
 2. `state_conditioned_policy.py` — 状态条件版,复刻官方 server 语义(已完成,见下)
-3. 闭环评测 — 两个脚本都已就绪;需要真实 DROID/RoboLab 观测与仿真环境
+3. `realtime_droid_sim.py` — **实时闭环仿真**(对应 cosmos-policy 的
+   realtime_libero_test.py):MuJoCo Franka Panda + 桌 + 香蕉 + 碗场景
+   (`mujoco_menagerie/franka_emika_panda/droid_scene.xml`,腕部相机经 MjSpec
+   刚性附着在手上),官方 concat view 三相机布局 → 540×640 观测 → 状态条件
+   推理 → 32 步绝对关节开环执行 @15Hz,实时窗口显示观测画面 + 7 关节
+   跟踪曲线 + 夹爪状态,结束时汇报香蕉-碗距离。
+   冒烟验证:2 块闭环,状态行误差 ≤3e-08,块间动作连续。
+
+   ```bash
+   # 实时窗口看控制效果(每块推理 ~75s,期间画面暂停)
+   /Users/dan/miniconda3/envs/cosmos3/bin/python realtime_droid_sim.py --max-chunks 8
+   # 无头测速 / 存回放
+   /Users/dan/miniconda3/envs/cosmos3/bin/python realtime_droid_sim.py --no-render --max-chunks 2
+   /Users/dan/miniconda3/envs/cosmos3/bin/python realtime_droid_sim.py --save-video --max-chunks 8
+   ```
+
+   注意:策略在 DROID/RoboLab 域训练,MuJoCo 场景是域代理——闭环机制正确,
+   控制质量不保证达到官方基准。
 
 ## 动作表示(重要,实测结论)
 

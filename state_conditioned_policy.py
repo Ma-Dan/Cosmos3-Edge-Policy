@@ -86,12 +86,14 @@ def patch_pipeline_for_state(pipe: Cosmos3OmniPipeline, state_row: torch.Tensor)
     """Make the pipeline's action stream carry a clean state row at index 0.
 
     state_row: [ACTION_DIM_RAW] float tensor (joints + inverted gripper, the
-    same channel convention the model outputs).
+    same channel convention the model outputs). The state is stored on the
+    pipeline as ``pipe._droid_state`` and re-read on every call, so a closed
+    loop can update it per query without re-patching (re-patching would nest
+    wrappers and grow the stream each time).
     """
     global ACTION_DIM_MODEL
     ACTION_DIM_MODEL = int(pipe.transformer.config.action_dim)
-    state_padded = torch.zeros(1, ACTION_DIM_MODEL, dtype=state_row.dtype)
-    state_padded[0, : ACTION_DIM_RAW] = state_row
+    pipe._droid_state = state_row.detach().clone().float()
 
     orig_prepare_latents = pipe.prepare_latents
 
@@ -108,7 +110,9 @@ def patch_pipeline_for_state(pipe: Cosmos3OmniPipeline, state_row: torch.Tensor)
             return out
         # Grow the action stream: row 0 = clean state, rows 1..N = the sampled noise.
         device, dtype = action_latents.device, action_latents.dtype
-        state = state_padded.to(device=device, dtype=dtype)
+        state = torch.zeros(1, ACTION_DIM_MODEL)
+        state[0, : ACTION_DIM_RAW] = pipe._droid_state
+        state = state.to(device=device, dtype=dtype)
         action_latents = torch.cat([state, action_latents.to(dtype=dtype)], dim=0)  # [N+1, D_model]
         action_mask = torch.cat(
             [torch.ones(1, 1, device=device, dtype=dtype), action_mask.to(dtype=dtype)], dim=0
