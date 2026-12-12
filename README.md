@@ -43,20 +43,41 @@ hf download nvidia/Cosmos3-Edge-Policy-DROID \
 
 ## 计划的脚本
 
-1. `quickstart_mac.py` — 离线单步:给语言指令 + 一帧观测(零帧即可冒烟)→
-   生成 32 步动作块(MPS、bf16、4 步去噪、CFG 3.0,均为发布参数)
-   已写好,等权重到位即可跑
-2. 实时/闭环评测 — 视 quickstart 结果决定(RoboLab 客户端需 CUDA 服务器,
-   Mac 侧先做离线验证)
+1. `quickstart_mac.py` — 离线单步冒烟(已完成,见下)
+2. `state_conditioned_policy.py` — 状态条件版,复刻官方 server 语义(已完成,见下)
+3. 闭环评测 — 两个脚本都已就绪;需要真实 DROID/RoboLab 观测与仿真环境
 
-## 动作表示(重要)
+## 动作表示(重要,实测结论)
 
-diffusers 路径输出 **canonical 10 维** DROID 动作:9 维相对末端位姿
-(3 平移 + 6D 旋转)+ 1 维夹爪;夹爪通道按官方惯例取反(`1 - x`)。
-上真机需用当前末端位姿把相对位姿转绝对(参考官方 server 的
-`pose_rel_to_abs`,rot6d、backward_framewise 约定)。
-官方 RoboLab server 另有关节空间 8 维(7 关节 + 夹爪、state 条件化)变体,
-仅 cosmos-framework(CUDA)支持。
+此 checkpoint 的 DROID 动作空间是 **8 维关节空间**:[joint1..joint7(绝对,rad), 夹爪],
+模型卡也明确写 8D。diffusers 的 `_EMBODIMENT_TO_RAW_ACTION_DIM` 表把 droid_lerobot
+映射到 10 维 canonical 宽度(切多了 2 维无训练信号的通道),所以输出要**手动切
+`[:, :8]`**,夹爪取第 7 维并取反(官方惯例 `1 - x`)。
+
+验证:关节全部落在 Franka 合法范围(joint4≈-1.9rad、joint6≈1.7rad),
+夹爪取反后 ⊂ [0,1]。
+
+## 两个推理脚本
+
+1. `quickstart_mac.py` — 无状态版:`mode="policy"`,零帧/真实图冒烟,
+   输出 32×8 关节动作(已按 8 维正确解析)。训练含 state dropout,
+   无状态也能出合法动作,但姿态是模型猜的。
+2. `state_conditioned_policy.py` — **状态条件版(复刻官方 RoboLab server)**:
+   运行时给 pipeline 实例打两个补丁(不改库源码):
+   - `prepare_latents`:动作流扩为 33 行,第 0 行 = 当前状态(7 关节 + 反转夹爪,
+     **干净条件行**),并上报 `action_condition_frame_indexes=[0]`
+   - `_prepare_action_segment`:mrope `start_frame_offset=0`,动作行 k 对齐视频帧 k
+     (状态行 = 帧 0,与训练 Case B 一致)
+
+   采样时干净行速度为零(调度器不动它)——**实测第 0 行误差 1.19e-07**,
+   动作锚定在输入状态上(joint4 输入 -2.2 → 动作从 -1.9 起步)。
+   这就是闭环控制的正确形态:每步查询传当前关节/夹爪状态。
+
+## 性能(M5 / 24GB / MPS / bf16)
+
+- 模型加载 ~4s(内存映射);单块推理(4 步 + CFG)约 64-70s
+- `PYTORCH_ENABLE_MPS_FALLBACK=1`:MPS 缺 `bicubic_antialias` 算子,预处理走 CPU
+- `output_type="latent"` 跳过视频 VAE 解码(动作模式不需要)
 
 ## 注意
 

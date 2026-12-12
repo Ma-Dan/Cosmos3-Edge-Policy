@@ -39,6 +39,10 @@ import time
 # Weights are pre-downloaded; avoid Hub access at runtime.
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
+# MPS (torch 2.7) lacks aten::_upsample_bicubic2d_aa; route missing ops through
+# the CPU fallback instead of crashing (only affects image preprocessing).
+os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
+
 import numpy as np
 import torch
 from diffusers import Cosmos3OmniPipeline, CosmosActionCondition
@@ -151,23 +155,27 @@ def main():
         )
     infer_s = time.time() - t1
 
-    # result.action: list with one [chunk_size, 10] tensor (canonical DROID:
-    # 9D relative effector pose + 1D gripper; already sliced to the unpadded width)
-    actions = result.action[0].to(torch.float32).numpy()
+    # result.action: list with one [chunk_size, D] tensor. NOTE: the diffusers
+    # embodiment table maps droid_lerobot to the 10-dim canonical width, but this
+    # checkpoint's DROID action space is 8-dim joint space (model card: "The
+    # generated action is only supported for the DROID robot platform (8D)"):
+    # [joint1..joint7 (absolute, rad), gripper]. The first 8 channels are valid
+    # (verified: joints in Franka ranges, gripper in [0,1]); channels 8+ carry no
+    # training signal. The official RoboLab server inverts the gripper channel
+    # (1 - x) on both input state and output actions.
+    actions = result.action[0].to(torch.float32).numpy()[:, :8]
+    joints, gripper = actions[:, :7], 1.0 - actions[:, 7]
     print(f"\nInference time: {infer_s:.1f}s ({args.steps} steps)")
-    print(f"Action chunk shape: {actions.shape}  (expect [{args.chunk_size}, 10])")
-    print(f"  per-dim min: {np.round(actions.min(0), 4)}")
-    print(f"  per-dim max: {np.round(actions.max(0), 4)}")
-    print(f"  per-dim mean: {np.round(actions.mean(0), 4)}")
-    print(f"  first 3 rows:\n{np.round(actions[:3], 4)}")
-    print(f"  last 3 rows:\n{np.round(actions[-3:], 4)}")
-
-    gripper = 1.0 - actions[:, -1]  # official serving convention inverts the gripper channel
-    print(f"  gripper channel (inverted, 0=closed 1=open): {np.round(gripper[:8], 3)} ...")
+    print(f"Action chunk shape: {actions.shape}  (expect [{args.chunk_size}, 8]: 7 joints + gripper)")
+    for i in range(7):
+        print(f"  joint{i + 1}: [{joints[:, i].min():+.3f}, {joints[:, i].max():+.3f}] mean {joints[:, i].mean():+.3f}")
+    print(f"  gripper (inverted, 0=closed 1=open): [{gripper.min():.3f}, {gripper.max():.3f}]")
+    print(f"  first row: {np.round(actions[0], 4)}")
+    print(f"  last  row: {np.round(actions[-1], 4)}")
 
     out_path = os.path.join(HERE, "action_chunk.npy")
     np.save(out_path, actions)
-    print(f"\nSaved action chunk to {out_path}")
+    print(f"\nSaved action chunk (32x8 joint-space) to {out_path}")
 
 
 if __name__ == "__main__":

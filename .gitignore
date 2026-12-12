@@ -3,3 +3,4 @@ __pycache__/
 *.lock
 action_chunk.npy
 *.mp4
+action_chunk_state_conditioned.npy
