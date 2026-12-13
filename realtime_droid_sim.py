@@ -206,6 +206,10 @@ def main():
     )
     print(f"Model loaded in {time.time() - t0:.1f}s")
 
+    from fast_path import patch_vae_first_frame_encode
+
+    patch_vae_first_frame_encode(pipe)  # bit-exact, ~3.6x faster on Mac
+
     reset(model, data, mujoco)
     renderers = (
         mujoco.Renderer(model, height=540, width=640),

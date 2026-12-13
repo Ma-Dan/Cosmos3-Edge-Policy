@@ -185,6 +185,10 @@ def main():
         MODEL_DIR, dtype=dtype, device_map=str(device), enable_safety_checker=False
     )
 
+    from fast_path import patch_vae_first_frame_encode
+
+    patch_vae_first_frame_encode(pipe)  # bit-exact, ~3.6x faster on Mac
+
     joints = np.array([float(v) for v in args.state.split(",")], dtype=np.float32)
     if joints.shape != (7,):
         raise ValueError(f"--state must have 7 joint values, got {joints.shape[0]}")

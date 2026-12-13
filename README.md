@@ -92,7 +92,15 @@ hf download nvidia/Cosmos3-Edge-Policy-DROID \
 
 ## 性能(M5 / 24GB / MPS / bf16)
 
-- 模型加载 ~4s(内存映射);单块推理(4 步 + CFG)约 64-70s
+- **fast_path.py(默认开启,位级一致):62.8s → 17.5s/块(3.6×)**。原理:策略模式
+  只条件化第 0 个 latent 帧,但 stock 管线把 33 帧(1 真实 + 32 末帧复制填充)
+  全部过 WanVAE 编码(43.5s);因果 VAE 下 latent 0 只依赖输入第 0 帧,
+  只编码 1 帧即可,其余 latent 置零(会被噪声覆盖)——与官方 server
+  "只编码 frame 0" 行为一致,动作输出实测 0 偏差
+- 时间构成(优化后):VAE ~1.5s + transformer 15.4s(8 次前向 × 1.9s)
+- 量化探索结论:torchao 需要 triton(macOS 无 wheel)不可用;**fp16 全线
+  NaN**(该架构溢出,不可用);SeaCache 在 4 步下无增益;guidance=1.0
+  省 8 前向但动作偏差 0.38 rad,不建议。进一步加速只能靠蒸馏小模型
 - `PYTORCH_ENABLE_MPS_FALLBACK=1`:MPS 缺 `bicubic_antialias` 算子,预处理走 CPU
 - `output_type="latent"` 跳过视频 VAE 解码(动作模式不需要)
 

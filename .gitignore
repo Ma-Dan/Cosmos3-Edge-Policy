@@ -6,3 +6,4 @@ action_chunk.npy
 action_chunk_state_conditioned.npy
 rollouts/
 obs_view.png
+ref_actions.npy

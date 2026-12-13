@@ -125,6 +125,9 @@ def main():
     if args.offload:
         # accelerate moves each module to the device only while it runs
         pipe.enable_model_cpu_offload()
+    from fast_path import patch_vae_first_frame_encode
+
+    patch_vae_first_frame_encode(pipe)  # bit-exact, ~3.6x faster on Mac
     print(f"Model loaded in {time.time() - t0:.1f}s")
 
     image = load_conditioning_image(args.image)
