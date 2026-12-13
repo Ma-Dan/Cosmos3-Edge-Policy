@@ -50,6 +50,8 @@ DOMAIN = "droid_lerobot"
 VIEW_POINT = "concat_view"
 ACTION_DIM_RAW = 8
 
+SWAP_EXT = False  # set from CLI in main()
+
 # Home pose from IK: hand at (0.32, 0.26, 0.86) above the table, fingers pointing down
 HOME_JOINTS = np.array([0.3607, 0.1542, 0.3882, -0.6018, 0.0466, 0.6945, -0.4])
 FINGER_RANGE = 0.04  # panda finger slide range [0, 0.04]
@@ -66,17 +68,21 @@ def parse_args():
     p.add_argument("--guidance", type=float, default=GUIDANCE)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--no-render", action="store_true", help="headless (no live window)")
+    p.add_argument("--wrist-euler", default="180,0,0",
+                   help="wrist camera euler in degrees (default 180,0,0; try 0,180,0 to rotate the wrist image 180deg)")
+    p.add_argument("--swap-ext", action="store_true", help="swap ext_left/ext_right in the concat bottom band")
     p.add_argument("--save-video", action="store_true", help="save the concat-view replay as MP4")
     return p.parse_args()
 
 
-def load_scene():
+def load_scene(wrist_euler_deg=(180, 0, 0)):
     """Load droid_scene.xml and attach the wrist camera to the hand body (rigid)."""
     import mujoco
 
     spec = mujoco.MjSpec.from_file(SCENE)
     hand = spec.body("hand")
-    hand.add_camera(name="wrist_cam", pos=[0, 0, 0.06], euler=[np.pi, 0, 0], fovy=65)
+    euler = [np.deg2rad(v) for v in wrist_euler_deg]
+    hand.add_camera(name="wrist_cam", pos=[0, 0, 0.06], euler=euler, fovy=65)
     # Enlarge the offscreen framebuffer (panda.xml fixes it at 640x480) so the
     # wrist camera can render at the server-exact 540x640.
     spec.visual.global_.offheight = 810
@@ -113,6 +119,8 @@ def observe(renderers, cam_ids, data):
         r.update_scene(data, camera=cid)
         frames.append(r.render())
     wrist, left, right = frames
+    if SWAP_EXT:
+        left, right = right, left
     composed = np.concatenate([wrist, np.concatenate([left, right], axis=1)], axis=0)  # (810, 640, 3)
     view = np.asarray(Image.fromarray(composed).resize((640, 540), Image.BILINEAR))
     return view
@@ -188,7 +196,10 @@ def main():
     args = parse_args()
     import mujoco
 
-    model, data, cam_ids, mujoco = load_scene()
+    global SWAP_EXT
+    SWAP_EXT = args.swap_ext
+    wrist_euler = tuple(float(v) for v in args.wrist_euler.split(","))
+    model, data, cam_ids, mujoco = load_scene(wrist_euler)
     steps_per_ctrl = max(1, round((1.0 / args.hz) / model.opt.timestep))
     jnt_lo, jnt_hi = model.jnt_range[:7, 0], model.jnt_range[:7, 1]
     print(f"MuJoCo scene OK: {model.nq} qpos, {model.nu} ctrl, timestep {model.opt.timestep}s "

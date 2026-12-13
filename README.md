@@ -45,7 +45,11 @@ hf download nvidia/Cosmos3-Edge-Policy-DROID \
 
 1. `quickstart_mac.py` — 离线单步冒烟(已完成,见下)
 2. `state_conditioned_policy.py` — 状态条件版,复刻官方 server 语义(已完成,见下)
-3. `realtime_droid_sim.py` — **实时闭环仿真**(对应 cosmos-policy 的
+3. `droid_episode_eval.py` — **真实数据决定性验证**:加载真实 DROID episode
+   (Cosmos3-DROID,LeRobot v3 格式),用真值观测+状态查询策略,对比预测动作块
+   与真值动作(逐窗误差)。绕开仿真域差距——观测就是模型训练时看到的。
+   判读:平均误差 <0.05 rad = 移植完全正确;>0.2 = 需要排查。
+4. `realtime_droid_sim.py` — **实时闭环仿真**(对应 cosmos-policy 的
    realtime_libero_test.py):MuJoCo Franka Panda + 桌 + 香蕉 + 碗场景
    (`mujoco_menagerie/franka_emika_panda/droid_scene.xml`,腕部相机经 MjSpec
    刚性附着在手上),官方 concat view 三相机布局 → 540×640 观测 → 状态条件
