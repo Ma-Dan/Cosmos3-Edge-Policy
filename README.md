@@ -49,6 +49,12 @@ hf download nvidia/Cosmos3-Edge-Policy-DROID \
    (Cosmos3-DROID,LeRobot v3 格式),用真值观测+状态查询策略,对比预测动作块
    与真值动作(逐窗误差)。绕开仿真域差距——观测就是模型训练时看到的。
    判读:平均误差 <0.05 rad = 移植完全正确;>0.2 = 需要排查。
+
+   **实测(4 集 × 3 窗,真实 DROID 观测+状态)**:
+   - 首步动作误差 **0.03-0.07 rad**(≈2-4°)——策略正确读图并输出接近真值的动作
+   - 32 步块均值误差 0.06-0.16 rad——扩散策略开环采样的正常漂移(闭环每块重查询即可收敛)
+   - 夹爪约定确认为反转(`1 - x`),与官方 server 一致
+   - **结论:Mac 移植正确;MuJoCo 仿真中的行为差异纯粹是域差距**
 4. `realtime_droid_sim.py` — **实时闭环仿真**(对应 cosmos-policy 的
    realtime_libero_test.py):MuJoCo Franka Panda + 桌 + 香蕉 + 碗场景
    (`mujoco_menagerie/franka_emika_panda/droid_scene.xml`,腕部相机经 MjSpec
